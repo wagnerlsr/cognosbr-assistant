@@ -62,4 +62,8 @@ async def _event_stream(req: ChatRequest) -> AsyncIterator[str]:
 @router.post("/chat")
 async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
     await _check_rate_limit(request)
-    return StreamingResponse(_event_stream(req), media_type="text/event-stream")
+    return StreamingResponse(
+        _event_stream(req),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
