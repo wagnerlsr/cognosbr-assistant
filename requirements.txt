@@ -16,7 +16,5 @@ sqlalchemy[asyncio]==2.*
 greenlet==3.*
 redis==5.*
 
-# Ingestão / scraping do portal (RAG)
-beautifulsoup4==4.12.*
-lxml==5.*
+# Utilidades
 tenacity==9.*
