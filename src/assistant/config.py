@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     rate_limit_max: int = 20
     rate_limit_window_seconds: int = 60
 
+    # WhatsApp (Evolution API)
+    evolution_url: str = "http://localhost:8084"
+    evolution_api_key: str = ""
+    evolution_instance: str = "cognosbr"
+    whatsapp_webhook_secret: str = ""
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]

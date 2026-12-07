@@ -101,3 +101,13 @@ async def answer_stream(
                 yield {"type": "token", "content": text}
 
     await asyncio.to_thread(append_turn, session_id, "assistant", resposta)
+
+
+async def answer_text(message: str, session_id: str | None = None) -> str:
+    """Resposta completa (sem streaming) — usada por canais como o WhatsApp."""
+    partes = [
+        event["content"]
+        async for event in answer_stream(message, [], session_id)
+        if event.get("type") == "token"
+    ]
+    return "".join(partes).strip()
