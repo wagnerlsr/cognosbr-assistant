@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     evolution_instance: str = "cognosbr"
     whatsapp_webhook_secret: str = ""
 
+    # RabbitMQ (fila de mensagens do WhatsApp)
+    rabbitmq_url: str = "amqp://guest:guest@localhost:5672/"
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]

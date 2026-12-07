@@ -1,19 +1,19 @@
 """
 Webhook do WhatsApp via Evolution API.
 
-O Evolution recebe a mensagem do WhatsApp e chama este webhook; aqui rodamos o
-mesmo agente do chat do portal e devolvemos a resposta pela API do Evolution.
-A memória é por contato (session_id = o JID do WhatsApp).
+O Evolution recebe a mensagem do WhatsApp e chama este webhook; aqui validamos,
+extraímos o texto e publicamos na fila (RabbitMQ) para o worker processar. Se a
+fila estiver indisponível, processa inline como fallback.
 """
 
 import asyncio
 import logging
 
-import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from assistant.agents.graph import answer_text
 from assistant.config import get_settings
+from assistant.messaging import publish_whatsapp
+from assistant.whatsapp_service import process_incoming
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -25,27 +25,6 @@ def _extract_text(message: dict) -> str:
         return ""
     texto = message.get("conversation") or (message.get("extendedTextMessage") or {}).get("text")
     return (texto or "").strip()
-
-
-async def _send_reply(number: str, text: str) -> None:
-    settings = get_settings()
-    url = f"{settings.evolution_url}/message/sendText/{settings.evolution_instance}"
-    try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            await client.post(
-                url,
-                headers={"apikey": settings.evolution_api_key},
-                json={"number": number, "text": text},
-            )
-    except Exception:
-        logger.exception("Falha ao enviar resposta pelo WhatsApp")
-
-
-async def _process(remote_jid: str, texto: str) -> None:
-    number = remote_jid.split("@", 1)[0]
-    resposta = await answer_text(texto, session_id=f"wa:{remote_jid}")
-    if resposta:
-        await _send_reply(number, resposta)
 
 
 @router.post("/webhook/whatsapp")
@@ -75,6 +54,11 @@ async def whatsapp_webhook(request: Request) -> dict:
     if not texto:
         return {"ok": True}
 
-    # Processa em segundo plano para devolver 200 na hora (evita reenvio do Evolution).
-    asyncio.create_task(_process(remote_jid, texto))
+    payload = {"remote_jid": remote_jid, "texto": texto}
+    try:
+        await publish_whatsapp(payload)
+    except Exception:
+        logger.exception("Falha ao publicar no RabbitMQ; processando inline")
+        asyncio.create_task(process_incoming(remote_jid, texto))
+
     return {"ok": True}
