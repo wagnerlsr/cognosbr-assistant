@@ -12,3 +12,6 @@ __pycache__/
 # Dados locais
 *.sqlite
 .data/
+
+# IDE
+.idea/
