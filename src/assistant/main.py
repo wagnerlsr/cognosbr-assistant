@@ -9,7 +9,15 @@ from assistant.config import get_settings
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Assistente CognosBR", version="0.1.0")
+    # Sem docs automáticas (Swagger/ReDoc/OpenAPI): é uma API interna do chat,
+    # não precisa expor a estrutura publicamente.
+    app = FastAPI(
+        title="Assistente CognosBR",
+        version="0.1.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -19,6 +27,10 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(chat_router)
+
+    @app.get("/")
+    def root() -> dict[str, str]:
+        return {"service": "Assistente CognosBR", "site": "https://cognosbr.com.br"}
 
     @app.get("/health")
     def health() -> dict[str, str]:
