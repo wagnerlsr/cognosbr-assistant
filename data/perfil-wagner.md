@@ -4,6 +4,11 @@ Wagner Luiz da Silva Rodrigues é Engenheiro de IA / LLM e desenvolvedor full-st
 fundador da CognosBR. Mais de três décadas de carreira em engenharia de software, com forte
 especialização em Inteligência Artificial aplicada.
 
+**Emprego atual (o mais recente):** desde outubro de 2025, é Analista de Sistemas /
+Desenvolvedor na **Cogna Educação**. Antes disso, o emprego anterior foi na Dart Digital
+(dez/2024 – set/2025). A lista completa de experiências abaixo está em ordem da mais recente
+para a mais antiga.
+
 ## Resumo
 
 Projeta e coloca em produção sistemas baseados em LLMs: orquestração de multi-agentes,
