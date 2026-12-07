@@ -10,10 +10,12 @@ Sem chave OpenAI ou sem as libs instaladas, cai num stub para a app subir e o
 widget do portal já integrar.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from functools import lru_cache
 
 from assistant.config import get_settings
+from assistant.memory import append_turn, load_history
 
 SYSTEM_PROMPT = (
     "Você é o Assistente da CognosBR, consultoria de engenharia de software e IA de "
@@ -74,17 +76,28 @@ async def answer_stream(
             yield event
         return
 
+    # Com session_id, a memória do servidor (Redis) é a fonte da verdade do
+    # histórico; sem ela, usamos o histórico que o cliente enviou.
+    stored = await asyncio.to_thread(load_history, session_id) if session_id else []
+    historico = stored or history
+
     messages = [SystemMessage(content=SYSTEM_PROMPT)]
-    for turn in history[-10:]:
+    for turn in historico[-10:]:
         if turn.get("role") == "user":
             messages.append(HumanMessage(content=turn["content"]))
         elif turn.get("role") == "assistant":
             messages.append(AIMessage(content=turn["content"]))
     messages.append(HumanMessage(content=message))
 
+    await asyncio.to_thread(append_turn, session_id, "user", message)
+
     agent = get_agent()
+    resposta = ""
     async for event in agent.astream_events({"messages": messages}, version="v2"):
         if event["event"] == "on_chat_model_stream":
             text = event["data"]["chunk"].content
             if text:
+                resposta += text
                 yield {"type": "token", "content": text}
+
+    await asyncio.to_thread(append_turn, session_id, "assistant", resposta)
