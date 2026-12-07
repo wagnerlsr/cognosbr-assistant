@@ -17,6 +17,31 @@ async def search_knowledge(query: str) -> str:
 
 
 @tool
+def web_search(query: str) -> str:
+    """Busca informações ATUAIS ou gerais na internet (notícias, cotações, fatos recentes,
+    novidades de tecnologia) que NÃO estão na base da CognosBR. Use somente quando
+    search_knowledge não cobrir a pergunta. Não use para dados sobre o Wagner, a CognosBR
+    ou o portal — para isso use search_knowledge."""
+    try:
+        from ddgs import DDGS
+    except ImportError:
+        return "Busca na internet indisponível no momento."
+
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=5))
+    except Exception:
+        return "Não consegui buscar na internet agora; tente novamente em instantes."
+
+    if not results:
+        return "Nada encontrado na internet para essa busca."
+    return "\n\n".join(
+        f"[{r.get('title', '')}] {r.get('body', '')} (fonte: {r.get('href', '')})"
+        for r in results
+    )
+
+
+@tool
 def register_lead(
     nome: str,
     empresa: str = "",

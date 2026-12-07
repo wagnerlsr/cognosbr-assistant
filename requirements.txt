@@ -18,3 +18,4 @@ redis==5.*
 
 # Utilidades
 tenacity==9.*
+ddgs==9.*  # busca na web (DuckDuckGo), sem API key — ferramenta do agente
