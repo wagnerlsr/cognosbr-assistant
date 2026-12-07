@@ -28,13 +28,23 @@ pip install -r requirements-dev.txt
 # 3. Configuração
 cp .env.example .env    # preencha OPENAI_API_KEY
 
-# 4. API
+# 4. Ingestão do RAG (indexa os .md de data/ no pgvector)
+PYTHONPATH=src python -m assistant.rag.ingest
+
+# 5. API
 uvicorn assistant.main:app --reload --port 8083
 # health: http://localhost:8083/health
 
-# 5. Testes
+# 6. Testes
 pytest
 ```
+
+## Base de conhecimento (RAG)
+
+Os documentos ficam em `data/*.md` (perfil do Wagner, sobre a CognosBR, conteúdo do
+portal) — curados, sem dados pessoais sensíveis. Reexecutar a ingestão substitui a
+coleção. O agente tem duas ferramentas: `search_knowledge` (RAG) e `register_lead`
+(grava o contato de interessados no Postgres).
 
 ## Estrutura
 

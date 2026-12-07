@@ -12,6 +12,8 @@ langgraph==0.2.*
 
 # Infra
 psycopg[binary]==3.2.*
+sqlalchemy[asyncio]==2.*
+greenlet==3.*
 redis==5.*
 
 # Ingestão / scraping do portal (RAG)

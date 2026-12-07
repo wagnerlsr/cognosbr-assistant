@@ -26,6 +26,7 @@ def get_vectorstore():
         collection_name=COLLECTION,
         connection=_sqlalchemy_url(settings.database_url),
         use_jsonb=True,
+        async_mode=True,
     )
 
 

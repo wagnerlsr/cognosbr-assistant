@@ -1,13 +1,15 @@
-"""Endpoint de chat com streaming (Server-Sent Events)."""
+"""Endpoint de chat com streaming (Server-Sent Events) e rate limit."""
 
 import json
 from collections.abc import AsyncIterator
+from functools import lru_cache
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from assistant.agents.graph import answer_stream
+from assistant.config import get_settings
 
 router = APIRouter(prefix="/api")
 
@@ -23,8 +25,30 @@ class ChatRequest(BaseModel):
     session_id: str | None = None
 
 
+@lru_cache
+def _redis():
+    import redis.asyncio as redis
+
+    return redis.from_url(get_settings().redis_url)
+
+
+async def _check_rate_limit(request: Request) -> None:
+    """Limite simples por IP (janela fixa). Se o Redis estiver fora, não bloqueia."""
+    settings = get_settings()
+    ip = request.client.host if request.client else "desconhecido"
+    try:
+        client = _redis()
+        key = f"rl:{ip}"
+        atual = await client.incr(key)
+        if atual == 1:
+            await client.expire(key, settings.rate_limit_window_seconds)
+    except Exception:
+        return
+    if atual > settings.rate_limit_max:
+        raise HTTPException(status_code=429, detail="Muitas mensagens. Tente novamente em instantes.")
+
+
 def _sse(event: dict) -> str:
-    """Formata um evento como linha SSE."""
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
@@ -36,5 +60,6 @@ async def _event_stream(req: ChatRequest) -> AsyncIterator[str]:
 
 
 @router.post("/chat")
-async def chat(req: ChatRequest) -> StreamingResponse:
+async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
+    await _check_rate_limit(request)
     return StreamingResponse(_event_stream(req), media_type="text/event-stream")
