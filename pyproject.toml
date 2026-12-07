@@ -1,0 +1,17 @@
+[project]
+name = "cognosbr-assistant"
+version = "0.1.0"
+description = "Assistente CognosBR — chatbot multiagente (RAG + LangGraph) para web e WhatsApp"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+testpaths = ["tests"]
