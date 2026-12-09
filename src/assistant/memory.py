@@ -61,30 +61,95 @@ def append_turn(session_id: str | None, role: str, content: str) -> None:
 _long_term_ready = False
 
 
-def _save_long_term(session_id: str, role: str, content: str) -> None:
+def _ensure_table(conn) -> None:
     global _long_term_ready
+    if _long_term_ready:
+        return
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS conversas (
+            id BIGSERIAL PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            conteudo TEXT NOT NULL,
+            criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_conversas_session ON conversas (session_id, criado_em)"
+    )
+    _long_term_ready = True
+
+
+def _save_long_term(session_id: str, role: str, content: str) -> None:
     import psycopg
 
     settings = get_settings()
     with psycopg.connect(settings.database_url) as conn:
-        if not _long_term_ready:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS conversas (
-                    id BIGSERIAL PRIMARY KEY,
-                    session_id TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    conteudo TEXT NOT NULL,
-                    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
-                )
-                """
-            )
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_conversas_session ON conversas (session_id, criado_em)"
-            )
-            _long_term_ready = True
+        _ensure_table(conn)
         conn.execute(
             "INSERT INTO conversas (session_id, role, conteudo) VALUES (%s, %s, %s)",
             (session_id, role, content),
         )
         conn.commit()
+
+
+def list_sessions(limit: int = 30) -> list[dict]:
+    """Sessões recentes (1 linha por session_id) para o painel do operador."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    settings = get_settings()
+    with psycopg.connect(settings.database_url, row_factory=dict_row) as conn:
+        _ensure_table(conn)
+        return conn.execute(
+            """
+            SELECT session_id,
+                   max(criado_em) AS ultima_em,
+                   count(*) AS total,
+                   (array_agg(conteudo ORDER BY criado_em DESC))[1] AS ultima_msg,
+                   (array_agg(role ORDER BY criado_em DESC))[1] AS ultima_role
+            FROM conversas
+            GROUP BY session_id
+            ORDER BY ultima_em DESC
+            LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+
+
+def full_messages(session_id: str) -> list[dict]:
+    """Transcrição completa de uma sessão."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    settings = get_settings()
+    with psycopg.connect(settings.database_url, row_factory=dict_row) as conn:
+        _ensure_table(conn)
+        return conn.execute(
+            "SELECT id, role, conteudo, criado_em FROM conversas "
+            "WHERE session_id = %s ORDER BY id",
+            (session_id,),
+        ).fetchall()
+
+
+def messages_after(session_id: str, after_id: int, roles: tuple[str, ...] | None = None) -> list[dict]:
+    """Falas novas de uma sessão (id > after_id), opcionalmente filtrando papéis."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    settings = get_settings()
+    with psycopg.connect(settings.database_url, row_factory=dict_row) as conn:
+        _ensure_table(conn)
+        if roles:
+            return conn.execute(
+                "SELECT id, role, conteudo, criado_em FROM conversas "
+                "WHERE session_id = %s AND id > %s AND role = ANY(%s) ORDER BY id",
+                (session_id, after_id, list(roles)),
+            ).fetchall()
+        return conn.execute(
+            "SELECT id, role, conteudo, criado_em FROM conversas "
+            "WHERE session_id = %s AND id > %s ORDER BY id",
+            (session_id, after_id),
+        ).fetchall()

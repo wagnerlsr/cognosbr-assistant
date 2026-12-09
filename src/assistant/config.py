@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     # CORS
     allowed_origins: str = "http://localhost:5173"
 
+    # Atendimento humano (operador)
+    operator_token: str = ""  # vazio = endpoints de operador desabilitados
+    notify_whatsapp: str = ""  # número avisado quando começa um chat (vazio = não avisa)
+
     # Rate limit
     rate_limit_max: int = 20
     rate_limit_window_seconds: int = 60

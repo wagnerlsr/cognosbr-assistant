@@ -14,6 +14,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from functools import lru_cache
 
+from assistant import takeover
 from assistant.config import get_settings
 from assistant.memory import append_turn, load_history
 
@@ -34,6 +35,24 @@ SYSTEM_PROMPT = (
     "marcadores quando fizer sentido e emojis pontuais (sem exagero). Seja conciso e evite "
     "blocos longos de texto corrido."
 )
+
+
+async def _notify_new_session(message: str) -> None:
+    """Avisa o operador (Wagner) que começou um chat no site, se configurado."""
+    numero = get_settings().notify_whatsapp
+    if not numero:
+        return
+    try:
+        from assistant.whatsapp_service import send_reply
+
+        await send_reply(
+            numero,
+            "💬 Novo chat no site da CognosBR:\n\n"
+            f"“{message[:200]}”\n\n"
+            "Entre no painel para acompanhar ou assumir a conversa.",
+        )
+    except Exception:
+        pass
 
 
 async def _stub_stream(message: str) -> AsyncIterator[dict]:
@@ -80,6 +99,17 @@ async def answer_stream(
     # histórico; sem ela, usamos o histórico que o cliente enviou.
     stored = await asyncio.to_thread(load_history, session_id) if session_id else []
     historico = stored or history
+
+    # Modo humano: o operador assumiu a conversa — o bot não responde, só registra
+    # a fala do visitante (o operador vê e responde pelo painel).
+    if takeover.is_human(session_id):
+        await asyncio.to_thread(append_turn, session_id, "user", message)
+        yield {"type": "human"}
+        return
+
+    # Primeira mensagem da sessão: avisa o operador (se houver número configurado).
+    if not historico:
+        asyncio.create_task(_notify_new_session(message))
 
     messages = [SystemMessage(content=SYSTEM_PROMPT)]
     for turn in historico[-10:]:
