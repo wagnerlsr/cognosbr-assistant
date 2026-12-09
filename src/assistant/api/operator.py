@@ -20,6 +20,21 @@ def _auth(token: str | None) -> None:
         raise HTTPException(status_code=403, detail="Acesso negado.")
 
 
+class LoginIn(BaseModel):
+    user: str = Field(min_length=1)
+    senha: str = Field(min_length=1)
+
+
+@router.post("/op/login")
+def op_login(body: LoginIn) -> dict:
+    """Valida usuário/senha da intranet e devolve o token de operador."""
+    settings = get_settings()
+    esperado = settings.operator_user_map.get(body.user.strip().lower())
+    if not settings.operator_token or esperado is None or esperado != body.senha:
+        raise HTTPException(status_code=403, detail="Usuário ou senha inválidos.")
+    return {"token": settings.operator_token}
+
+
 @router.get("/op/sessions")
 def op_sessions(
     x_operator_token: str | None = Header(default=None),

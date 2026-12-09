@@ -22,7 +22,19 @@ class Settings(BaseSettings):
 
     # Atendimento humano (operador)
     operator_token: str = ""  # vazio = endpoints de operador desabilitados
+    # Usuários da intranet no formato "email:senha;email:senha". Login válido devolve o token.
+    operator_users: str = ""
     notify_whatsapp: str = ""  # número avisado quando começa um chat (vazio = não avisa)
+
+    @property
+    def operator_user_map(self) -> dict[str, str]:
+        mapa: dict[str, str] = {}
+        for par in self.operator_users.split(";"):
+            if ":" in par:
+                email, senha = par.split(":", 1)
+                if email.strip():
+                    mapa[email.strip().lower()] = senha
+        return mapa
 
     # Rate limit
     rate_limit_max: int = 20
