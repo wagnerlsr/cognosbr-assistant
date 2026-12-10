@@ -30,7 +30,12 @@ async def send_reply(number: str, text: str) -> None:
 
 async def process_incoming(remote_jid: str, texto: str) -> None:
     """Gera a resposta do agente para um contato e devolve pelo WhatsApp."""
+    from assistant import feira_mode
+
     number = remote_jid.split("@", 1)[0]
-    resposta = await answer_text(texto, session_id=f"wa:{remote_jid}")
+    # Modo demonstração de feira tem prioridade; se não tratar, segue o agente normal.
+    resposta = await feira_mode.tratar(remote_jid, texto)
+    if resposta is None:
+        resposta = await answer_text(texto, session_id=f"wa:{remote_jid}")
     if resposta:
         await send_reply(number, resposta)

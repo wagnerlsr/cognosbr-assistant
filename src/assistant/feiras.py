@@ -165,6 +165,18 @@ def obter_expositor(eid: int) -> dict | None:
         return c.execute("SELECT * FROM feira_expositores WHERE id = %s", (eid,)).fetchone()
 
 
+def listar_com_dossie() -> list[dict]:
+    """Expositores que já têm dossiê (os que dá pra demonstrar), com o nome da feira."""
+    with _conn() as c:
+        _ensure(c)
+        return c.execute(
+            "SELECT e.id, e.nome, e.segmento, f.nome AS feira "
+            "FROM feira_expositores e JOIN feiras f ON f.id = e.feira_id "
+            "WHERE e.dossie IS NOT NULL AND btrim(e.dossie) <> '' "
+            "ORDER BY f.nome, e.nome"
+        ).fetchall()
+
+
 def excluir_expositor(eid: int) -> None:
     with _conn() as c:
         _ensure(c)
