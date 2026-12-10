@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from assistant import feiras
 from assistant.agents.graph import answer_stream
 from assistant.config import get_settings
 
@@ -23,6 +24,16 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list)
     session_id: str | None = None
+    empresa_id: int | None = None  # modo demo de feira: atende como esta empresa
+
+
+@router.get("/feira/empresa/{eid}")
+def feira_empresa_publico(eid: int) -> dict:
+    """Dados públicos de um expositor, para a página de demo (sem o dossiê)."""
+    exp = feiras.obter_expositor(eid)
+    if not exp:
+        raise HTTPException(status_code=404, detail="Empresa não encontrada.")
+    return {"id": exp["id"], "nome": exp["nome"], "segmento": exp.get("segmento")}
 
 
 @lru_cache
@@ -54,7 +65,8 @@ def _sse(event: dict) -> str:
 
 async def _event_stream(req: ChatRequest) -> AsyncIterator[str]:
     history = [turn.model_dump() for turn in req.history]
-    async for chunk in answer_stream(req.message, history, req.session_id):
+    empresa = feiras.obter_expositor(req.empresa_id) if req.empresa_id else None
+    async for chunk in answer_stream(req.message, history, req.session_id, empresa):
         yield _sse(chunk)
     yield _sse({"type": "done"})
 

@@ -103,6 +103,7 @@ class ExpositorIn(BaseModel):
     site: str | None = None
     interesse: str | None = None
     observacoes: str | None = None
+    dossie: str | None = None
 
 
 @router.get("/op/feiras")

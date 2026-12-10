@@ -13,7 +13,7 @@ from assistant.config import get_settings
 _ready = False
 
 _CAMPOS_FEIRA = ("nome", "local", "inicio", "fim", "url", "publico", "observacoes")
-_CAMPOS_EXP = ("nome", "estande", "segmento", "contato", "site", "interesse", "observacoes")
+_CAMPOS_EXP = ("nome", "estande", "segmento", "contato", "site", "interesse", "observacoes", "dossie")
 
 
 def _conn():
@@ -51,10 +51,12 @@ def _ensure(conn) -> None:
             site TEXT,
             interesse TEXT,
             observacoes TEXT,
+            dossie TEXT,
             criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
         )
         """
     )
+    conn.execute("ALTER TABLE feira_expositores ADD COLUMN IF NOT EXISTS dossie TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_feira_exp ON feira_expositores (feira_id)")
     conn.commit()
     _ready = True
@@ -133,9 +135,9 @@ def criar_expositor(feira_id: int, dados: dict) -> dict:
         _ensure(c)
         row = c.execute(
             "INSERT INTO feira_expositores "
-            "(feira_id, nome, estande, segmento, contato, site, interesse, observacoes) "
+            "(feira_id, nome, estande, segmento, contato, site, interesse, observacoes, dossie) "
             "VALUES (%(feira_id)s, %(nome)s, %(estande)s, %(segmento)s, %(contato)s, %(site)s, "
-            "%(interesse)s, %(observacoes)s) RETURNING *",
+            "%(interesse)s, %(observacoes)s, %(dossie)s) RETURNING *",
             d,
         ).fetchone()
         c.commit()
@@ -149,12 +151,18 @@ def atualizar_expositor(eid: int, dados: dict) -> dict | None:
         _ensure(c)
         row = c.execute(
             "UPDATE feira_expositores SET nome=%(nome)s, estande=%(estande)s, segmento=%(segmento)s, "
-            "contato=%(contato)s, site=%(site)s, interesse=%(interesse)s, observacoes=%(observacoes)s "
-            "WHERE id=%(id)s RETURNING *",
+            "contato=%(contato)s, site=%(site)s, interesse=%(interesse)s, observacoes=%(observacoes)s, "
+            "dossie=%(dossie)s WHERE id=%(id)s RETURNING *",
             d,
         ).fetchone()
         c.commit()
         return row
+
+
+def obter_expositor(eid: int) -> dict | None:
+    with _conn() as c:
+        _ensure(c)
+        return c.execute("SELECT * FROM feira_expositores WHERE id = %s", (eid,)).fetchone()
 
 
 def excluir_expositor(eid: int) -> None:
